@@ -7,6 +7,7 @@
 
 import {
     resolveGridSize,
+    resolveBrushSize,
     TOOLS,
     isToolId,
     toolColor,
@@ -33,6 +34,7 @@ const redoButton = document.getElementById("redo");
 
 let grid = loadGrid(window.localStorage, DEFAULT_SIZE);
 let chosenColor = "black";
+let brushSize = 1;
 let cursorIndex = 0; // keyboard cursor position within the grid
 let dragging = false;
 let strokeChanges = []; // cells changed so far this drag (first-touched order)
@@ -333,6 +335,21 @@ modifyGrid.addEventListener("change", function () {
         alert(message);
     }
 });
+
+// --- brush size (issue #22) ---
+
+const brushSizeInput = document.getElementById("brush-size");
+const brushSizeText = document.getElementById("brush-size-text");
+
+function updateBrushSize() {
+    brushSize = resolveBrushSize(brushSizeInput.value);
+    brushSizeInput.value = String(brushSize);
+    brushSizeText.textContent = `Brush: ${brushSize}x${brushSize}`;
+}
+
+updateBrushSize();
+brushSizeInput.addEventListener("input", updateBrushSize);
+brushSizeInput.addEventListener("change", updateBrushSize);
 
 // --- start ---
 

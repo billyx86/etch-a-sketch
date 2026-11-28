@@ -11,8 +11,9 @@ import {
     TOOLS,
     isToolId,
     toolColor,
-    paintCell,
-    lineCells,
+    brushCells,
+    brushStrokeCells,
+    paintBrushCell,
     commitStroke,
     undo,
     redo,
@@ -112,8 +113,8 @@ function eventCell(e) {
     return clampedRow * grid.size + clampedCol;
 }
 
-function extendStroke(cell) {
-    for (const index of lineCells(grid.size, strokeIndex, cell)) {
+function paintStrokeCells(indices) {
+    for (const index of indices) {
         const prev = grid.cells[index];
         if (prev !== chosenColor && !strokeTouched.has(index)) {
             grid.cells[index] = chosenColor;
@@ -121,6 +122,10 @@ function extendStroke(cell) {
             strokeTouched.add(index);
         }
     }
+}
+
+function extendStroke(cell) {
+    paintStrokeCells(brushStrokeCells(grid.size, strokeIndex, cell, brushSize));
     strokeIndex = cell;
     render();
 }
@@ -131,11 +136,7 @@ canvas.addEventListener("pointerdown", (e) => {
     const cell = eventCell(e);
     strokeChanges = [];
     strokeTouched = new Set();
-    if (grid.cells[cell] !== chosenColor) {
-        strokeChanges.push({ index: cell, prev: grid.cells[cell], next: chosenColor });
-        strokeTouched.add(cell);
-        grid.cells[cell] = chosenColor;
-    }
+    paintStrokeCells(brushCells(grid.size, cell, brushSize));
     strokeIndex = cell;
     afterChange();
 });
@@ -166,7 +167,7 @@ for (const stop of ["pointerup", "pointercancel", "pointerleave"]) {
 // --- keyboard drawing (unchanged contract: arrows + Space/Enter) ---
 
 function paintCursor() {
-    paintCell(grid, cursorIndex, chosenColor);
+    paintBrushCell(grid, cursorIndex, brushSize, chosenColor);
     afterChange();
 }
 

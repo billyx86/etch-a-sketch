@@ -1,9 +1,10 @@
 # etch-a-sketch
 
 A browser version of an [etch-a-sketch](https://en.wikipedia.org/wiki/Etch_A_Sketch):
-drag over a board to paint, switch between a black pen, an eraser and a
-random-colour pen, resize the board from 1×1 up to 150×150, undo and redo
-strokes, clear the board, and save your drawing as a PNG.
+drag over a board to paint, adjust brush size from 1×1 up to 5×5, switch
+between a black pen, an eraser, a random-colour pen and a custom colour
+picker, resize the board from 1×1 up to 150×150, undo and redo strokes, clear
+the board, and save your drawing as a PNG.
 
 No build step — it's plain HTML/CSS/JS with a tiny `@playwright/test`
 dev-dependency for the browser smoke tests.
@@ -26,7 +27,7 @@ python3 -m http.server 8000
 | --- | --- |
 | Click + drag on the board | Paints a stroke (mouse, touch or pen) |
 | Focus the board, then **← ↑ → ↓** | Move the keyboard cursor (wraps at the edges) |
-| **Space** / **Enter** | Paint the cell the cursor is on |
+| **Space** / **Enter** | Paint the brush square centred on the cursor (one undo level) |
 | **Ctrl/Cmd+Z** or the **Undo** button | Undo the last stroke (a whole drag is one stroke) |
 | **Ctrl+Y**, **Ctrl/Cmd+Shift+Z** or the **Redo** button | Redo the last undone stroke (a new stroke clears the redo stack) |
 | **Clear** button | Erase the whole board (one undo level) |
@@ -36,6 +37,7 @@ python3 -m http.server 8000
 | Rainbow disc button | Every stroke picks a fresh random HSL colour |
 | Colour button + picker | Paints with a custom colour: click the button to reveal the picker, choose any colour — the first pick also selects the tool |
 | Grid size slider | Resizes the board 1×1 – 150×150 (keeps the overlapping drawing). Works by mouse or keyboard — focus it, then use **← →** / **Home** / **End** |
+| Brush size slider | Sets the square brush width 1×1 – 5×5 cells (default 1×1) for both pointer drags and keyboard clicks; clamped at the board borders. Works by mouse or keyboard — focus it, then use **← →** / **Home** / **End** |
 
 The drawing is saved to `localStorage` automatically, so it survives a page
 reload — at any grid size.
@@ -47,12 +49,14 @@ reload — at any grid size.
 | `index.html` | Page structure, the `<canvas id="board">` and toolbar |
 | `style.css` | Styling, including the canvas and action buttons |
 | `reset.css` | CSS reset |
-| `lib.js` | Pure logic: the undoable/redoable grid model, Bresenham line, persistence, grid-size validation, colour picker, tool table. No DOM. |
-| `script.js` | Rendering + input: the `<canvas>` renderer, pointer/keyboard drawing, toolbar, Clear/Undo/Save-PNG, resize. Imports `lib.js`. |
+| `lib.js` | Pure logic: the undoable/redoable grid model, Bresenham line, brush-size expansion, persistence, grid-size validation, colour picker, tool table. No DOM. |
+| `script.js` | Rendering + input: the `<canvas>` renderer, pointer/keyboard drawing with brush size, toolbar, Clear/Undo/Save-PNG, resize. Imports `lib.js`. |
 | `lib.test.js` | Unit tests for the original `lib.js` helpers |
 | `grid.test.js` | Unit tests for the grid model (paint, line, undo, clear, resize, persistence) |
 | `persistence.test.js` | Unit tests for `saveGrid`/`loadGrid` |
+| `brush.test.js` | Unit tests for `resolveBrushSize`, `brushCells`, `brushStrokeCells`, and `paintBrushCell` undo/redo semantics |
 | `tests/smoke.spec.js` | Playwright browser smoke tests (render, paint, undo, clear, PNG, reload, 150×150 perf) |
+| `tests/brush.spec.js` | Playwright E2E tests for the brush-size slider, multi-cell drag strokes, keyboard clicks, and single-step undo/redo |
 | `playwright.config.js` | Playwright configuration |
 
 ## Tests

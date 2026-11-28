@@ -7,11 +7,13 @@
 
 import {
     resolveGridSize,
+    resolveBrushSize,
     TOOLS,
     isToolId,
     toolColor,
-    paintCell,
-    lineCells,
+    brushCells,
+    brushStrokeCells,
+    paintBrushCell,
     commitStroke,
     undo,
     redo,
@@ -33,6 +35,7 @@ const redoButton = document.getElementById("redo");
 
 let grid = loadGrid(window.localStorage, DEFAULT_SIZE);
 let chosenColor = "black";
+let brushSize = 1;
 let cursorIndex = 0; // keyboard cursor position within the grid
 let dragging = false;
 let strokeChanges = []; // cells changed so far this drag (first-touched order)
@@ -110,8 +113,8 @@ function eventCell(e) {
     return clampedRow * grid.size + clampedCol;
 }
 
-function extendStroke(cell) {
-    for (const index of lineCells(grid.size, strokeIndex, cell)) {
+function paintStrokeCells(indices) {
+    for (const index of indices) {
         const prev = grid.cells[index];
         if (prev !== chosenColor && !strokeTouched.has(index)) {
             grid.cells[index] = chosenColor;
@@ -119,6 +122,10 @@ function extendStroke(cell) {
             strokeTouched.add(index);
         }
     }
+}
+
+function extendStroke(cell) {
+    paintStrokeCells(brushStrokeCells(grid.size, strokeIndex, cell, brushSize));
     strokeIndex = cell;
     render();
 }
@@ -129,11 +136,7 @@ canvas.addEventListener("pointerdown", (e) => {
     const cell = eventCell(e);
     strokeChanges = [];
     strokeTouched = new Set();
-    if (grid.cells[cell] !== chosenColor) {
-        strokeChanges.push({ index: cell, prev: grid.cells[cell], next: chosenColor });
-        strokeTouched.add(cell);
-        grid.cells[cell] = chosenColor;
-    }
+    paintStrokeCells(brushCells(grid.size, cell, brushSize));
     strokeIndex = cell;
     afterChange();
 });
@@ -164,7 +167,7 @@ for (const stop of ["pointerup", "pointercancel", "pointerleave"]) {
 // --- keyboard drawing (unchanged contract: arrows + Space/Enter) ---
 
 function paintCursor() {
-    paintCell(grid, cursorIndex, chosenColor);
+    paintBrushCell(grid, cursorIndex, brushSize, chosenColor);
     afterChange();
 }
 
@@ -333,6 +336,21 @@ modifyGrid.addEventListener("change", function () {
         alert(message);
     }
 });
+
+// --- brush size (issue #22) ---
+
+const brushSizeInput = document.getElementById("brush-size");
+const brushSizeText = document.getElementById("brush-size-text");
+
+function updateBrushSize() {
+    brushSize = resolveBrushSize(brushSizeInput.value);
+    brushSizeInput.value = String(brushSize);
+    brushSizeText.textContent = `Brush: ${brushSize}x${brushSize}`;
+}
+
+updateBrushSize();
+brushSizeInput.addEventListener("input", updateBrushSize);
+brushSizeInput.addEventListener("change", updateBrushSize);
 
 // --- start ---
 

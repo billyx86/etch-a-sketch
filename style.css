@@ -89,6 +89,14 @@ body {
     margin-bottom: 8px;
 }
 
+#brush-size {
+    margin-top: 8px;
+}
+
+#brush-size-text {
+    margin-bottom: 8px;
+}
+
 .visually-hidden {
     position: absolute;
     width: 1px;

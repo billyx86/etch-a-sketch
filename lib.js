@@ -5,6 +5,29 @@
 export const MIN_GRID_SIZE = 1;
 export const MAX_GRID_SIZE = 150;
 
+// Slider bounds for the brush-size control (issue #22).
+export const MIN_BRUSH = 1;
+export const MAX_BRUSH = 5;
+
+/**
+ * Clamp and round a requested brush size (as it arrives from the slider, i.e.
+ * a string or number) into the inclusive range [MIN_BRUSH, MAX_BRUSH].
+ * Non-finite or non-numeric inputs fall back to MIN_BRUSH. Never throws.
+ *
+ * @param {string|number} requested raw value from the control
+ * @returns {number} integer brush width in cells (1..5)
+ */
+export function resolveBrushSize(requested) {
+    let n;
+    try {
+        n = Number(requested);
+    } catch {
+        return MIN_BRUSH;
+    }
+    if (!Number.isFinite(n)) return MIN_BRUSH;
+    return Math.min(MAX_BRUSH, Math.max(MIN_BRUSH, Math.round(n)));
+}
+
 /**
  * Validate a requested grid size (as it arrives from the slider, i.e. a string).
  *
@@ -244,6 +267,77 @@ export function commitStroke(grid, changes) {
     if (changes.length === 0) return 0;
     recordAction(grid, { type: "line", cells: changes });
     return changes.length;
+}
+
+/**
+ * Cell indices covered by a square brush of `brushSize` cells centred on
+ * `index`, clamped at the grid borders (never wraps across rows). Pure.
+ *
+ * For odd sizes (1, 3, 5) the square is symmetric around `index`; for even
+ * sizes (2, 4) it leans right/down so a brush at (0, 0) still paints its full
+ * width. For `brushSize === 1`, returns `[index]`.
+ *
+ * @param {number} size grid dimension
+ * @param {number} index centre cell index (row * size + col)
+ * @param {number|string} brushSize brush width in cells (clamped to 1..5)
+ * @returns {number[]} unique cell indices in row-major order
+ */
+export function brushCells(size, index, brushSize) {
+    if (size < 1 || index < 0 || index >= size * size) return [];
+    const n = resolveBrushSize(brushSize);
+    const col = index % size;
+    const row = Math.floor(index / size);
+    const start = -Math.floor((n - 1) / 2);
+    const rMin = Math.max(0, row + start);
+    const rMax = Math.min(size - 1, row + start + n - 1);
+    const cMin = Math.max(0, col + start);
+    const cMax = Math.min(size - 1, col + start + n - 1);
+    const cells = [];
+    for (let r = rMin; r <= rMax; r++) {
+        for (let c = cMin; c <= cMax; c++) {
+            cells.push(r * size + c);
+        }
+    }
+    return cells;
+}
+
+/**
+ * Deduplicated cell indices covered by a straight Bresenham run from `from`
+ * to `to` painted with a square brush of `brushSize` cells. Pure.
+ *
+ * @param {number} size grid dimension
+ * @param {number} from start cell index
+ * @param {number} to end cell index
+ * @param {number|string} brushSize brush width in cells (clamped to 1..5)
+ * @returns {number[]} unique cell indices along the brushed stroke
+ */
+export function brushStrokeCells(size, from, to, brushSize) {
+    const seen = new Set();
+    const cells = [];
+    for (const point of lineCells(size, from, to)) {
+        for (const idx of brushCells(size, point, brushSize)) {
+            if (!seen.has(idx)) {
+                seen.add(idx);
+                cells.push(idx);
+            }
+        }
+    }
+    return cells;
+}
+
+/**
+ * Paint the brush square centred on `index` as ONE undo/redo level.
+ * Cells already holding `color` are skipped so repeating a click at the same
+ * spot doesn't churn history.
+ *
+ * @param {object} grid
+ * @param {number} index centre cell index
+ * @param {number|string} brushSize brush width in cells (clamped to 1..5)
+ * @param {string} color CSS colour to paint
+ * @returns {number} how many cells changed
+ */
+export function paintBrushCell(grid, index, brushSize, color) {
+    return commitStroke(grid, applyPaint(grid, brushCells(grid.size, index, brushSize), color));
 }
 
 /**

@@ -6,7 +6,7 @@ import { defineConfig } from '@playwright/test';
 //   PLAYWRIGHT_CHROMIUM_PATH=/path/to/chrome npx playwright test
 export default defineConfig({
   testDir: './tests',
-  testMatch: /smoke\.spec\.js$/,
+  testMatch: /\.spec\.js$/,
   timeout: 30_000,
   use: {
     headless: true,

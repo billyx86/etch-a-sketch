@@ -38,6 +38,7 @@ let grid = loadGrid(window.localStorage, DEFAULT_SIZE);
 let chosenColor = "black";
 let brushSize = 1;
 let cursorIndex = 0; // keyboard cursor position within the grid
+let hoverIndex = null; // hovered cell index while pointer is over the board
 let dragging = false;
 let strokeChanges = []; // cells changed so far this drag (first-touched order)
 let strokeTouched = new Set(); // indices in strokeChanges (O(1) retracing check)
@@ -68,7 +69,11 @@ function render() {
         const row = Math.floor(i / grid.size);
         ctx.fillRect(col * cs, row * cs, cs, cs);
     }
-    if (canvas === document.activeElement) drawCursor();
+    if (canvas === document.activeElement) {
+        drawCursor();
+    } else if (!dragging && hoverIndex !== null) {
+        drawHoverPreview();
+    }
 }
 
 function drawCursor() {
@@ -78,6 +83,23 @@ function drawCursor() {
     ctx.strokeStyle = "#40c4ff";
     ctx.lineWidth = 2;
     ctx.strokeRect(col * cs + 1, row * cs + 1, cs - 2, cs - 2);
+}
+
+// Dashed brush-extent hover preview (issue #28), reusing the keyboard cursor
+// palette so users can see the brush footprint before clicking.
+function drawHoverPreview() {
+    const cs = cellSize();
+    const cells = brushCells(grid.size, hoverIndex, brushSize);
+    ctx.save();
+    ctx.strokeStyle = "#40c4ff";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 2]);
+    for (const index of cells) {
+        const col = index % grid.size;
+        const row = Math.floor(index / grid.size);
+        ctx.strokeRect(col * cs + 1, row * cs + 1, cs - 2, cs - 2);
+    }
+    ctx.restore();
 }
 
 function afterChange() {
@@ -94,6 +116,7 @@ function afterChange() {
 function commitGrid(next) {
     grid = next;
     cursorIndex = 0;
+    hoverIndex = null;
     setupCanvas();
     afterChange();
 }
@@ -134,6 +157,7 @@ function extendStroke(cell) {
 canvas.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     dragging = true;
+    hoverIndex = null;
     const cell = eventCell(e);
     strokeChanges = [];
     strokeTouched = new Set();
@@ -143,10 +167,15 @@ canvas.addEventListener("pointerdown", (e) => {
 });
 
 canvas.addEventListener("pointermove", (e) => {
-    if (!dragging) return;
     const cell = eventCell(e);
-    if (cell === strokeIndex) return;
-    extendStroke(cell);
+    if (dragging) {
+        if (cell === strokeIndex) return;
+        extendStroke(cell);
+        return;
+    }
+    if (cell === hoverIndex) return;
+    hoverIndex = cell;
+    render();
 });
 
 function endStroke() {
@@ -161,9 +190,17 @@ function endStroke() {
     redoButton.disabled = !canRedo(grid);
 }
 
-for (const stop of ["pointerup", "pointercancel", "pointerleave"]) {
+for (const stop of ["pointerup", "pointercancel"]) {
     canvas.addEventListener(stop, endStroke);
 }
+
+canvas.addEventListener("pointerleave", () => {
+    endStroke();
+    if (hoverIndex !== null) {
+        hoverIndex = null;
+        render();
+    }
+});
 
 // --- keyboard drawing (unchanged contract: arrows + Space/Enter) ---
 
@@ -173,7 +210,7 @@ function paintCursor() {
 }
 
 function showCursor() {
-    if (!dragging) drawCursor();
+    if (!dragging) render();
 }
 
 canvas.addEventListener("focus", showCursor);
@@ -361,6 +398,7 @@ function updateBrushSize() {
     brushSize = resolveBrushSize(brushSizeInput.value);
     brushSizeInput.value = String(brushSize);
     brushSizeText.textContent = `Brush: ${brushSize}x${brushSize}`;
+    if (hoverIndex !== null) render();
 }
 
 updateBrushSize();

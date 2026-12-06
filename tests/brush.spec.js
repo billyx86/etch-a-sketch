@@ -84,10 +84,11 @@ test('brush-size slider defaults to 1 and updates via keyboard', async ({ page }
 });
 
 test('size-3 brush drag covers more pixels than size-1 and undoes/redoes in one step', async ({ page }) => {
-  const box = await page.locator('#board').boundingBox();
-  const cy = box.y + box.height / 2;
-  const xStart = box.x + box.width * 0.3;
-  const xEnd = box.x + box.width * 0.6;
+  const board = page.locator('#board');
+  let box = await board.boundingBox();
+  let cy = box.y + box.height / 2;
+  let xStart = box.x + box.width * 0.3;
+  let xEnd = box.x + box.width * 0.6;
 
   // Baseline: drag a short stroke at default brush size 1.
   await page.mouse.move(xStart, cy);
@@ -108,6 +109,10 @@ test('size-3 brush drag covers more pixels than size-1 and undoes/redoes in one 
   });
   await expect(page.locator('#brush-size-text')).toHaveText('Brush: 3x3');
 
+  box = await board.boundingBox();
+  cy = box.y + box.height / 2;
+  xStart = box.x + box.width * 0.3;
+  xEnd = box.x + box.width * 0.6;
   await page.mouse.move(xStart, cy);
   await page.mouse.down();
   await page.mouse.move(xEnd, cy, { steps: 6 });

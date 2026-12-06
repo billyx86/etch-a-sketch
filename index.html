@@ -24,6 +24,9 @@
         <label class="visually-hidden" for="brush-size">Brush size (1-5)</label>
         <input id="brush-size" type="range" min="1" max="5" step="1" value="1" aria-describedby="brush-size-text">
         <p id="brush-size-text" aria-live="polite"></p>
+        <label class="visually-hidden" for="export-scale">Export scale (4-24 px per cell)</label>
+        <input id="export-scale" type="range" min="4" max="24" step="2" value="12" aria-describedby="export-scale-text">
+        <p id="export-scale-text" aria-live="polite"></p>
         <button class="tool-button black" data-tool="black" aria-label="Black pen"></button>
         <button class="tool-button white" data-tool="white" aria-label="Eraser"></button>
         <button class="tool-button random" data-tool="random" aria-label="Random Colour"></button>
@@ -37,6 +40,7 @@
           <button id="redo" type="button" class="action-button" disabled aria-label="Redo last undone action (Ctrl+Y or Ctrl+Shift+Z)">Redo</button>
           <button id="clear" type="button" class="action-button" aria-label="Clear the whole drawing">Clear</button>
           <button id="export" type="button" class="action-button" aria-label="Save the drawing as a PNG image">Save PNG</button>
+          <button id="export-svg" type="button" class="action-button" aria-label="Save the drawing as an SVG image">Save SVG</button>
         </div>
       </div>
     </div>

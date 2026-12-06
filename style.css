@@ -97,6 +97,14 @@ body {
     margin-bottom: 8px;
 }
 
+#export-scale {
+    margin-top: 8px;
+}
+
+#export-scale-text {
+    margin-bottom: 8px;
+}
+
 .visually-hidden {
     position: absolute;
     width: 1px;
@@ -116,6 +124,8 @@ body {
 
 .action-buttons {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 12px;
     margin-top: 16px;
 }

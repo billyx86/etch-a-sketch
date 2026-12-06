@@ -8,6 +8,9 @@
 import {
     resolveGridSize,
     resolveBrushSize,
+    DEFAULT_EXPORT_SCALE,
+    resolveExportScale,
+    exportPngFilename,
     TOOLS,
     isToolId,
     toolColor,
@@ -23,6 +26,7 @@ import {
     canRedo,
     loadGrid,
     saveGrid,
+    exportSvg,
 } from "./lib.js";
 
 const DEFAULT_SIZE = 16;
@@ -36,7 +40,9 @@ const redoButton = document.getElementById("redo");
 let grid = loadGrid(window.localStorage, DEFAULT_SIZE);
 let chosenColor = "black";
 let brushSize = 1;
+let exportScale = DEFAULT_EXPORT_SCALE;
 let cursorIndex = 0; // keyboard cursor position within the grid
+let hoverIndex = null; // hovered cell index while pointer is over the board
 let dragging = false;
 let strokeChanges = []; // cells changed so far this drag (first-touched order)
 let strokeTouched = new Set(); // indices in strokeChanges (O(1) retracing check)
@@ -67,7 +73,11 @@ function render() {
         const row = Math.floor(i / grid.size);
         ctx.fillRect(col * cs, row * cs, cs, cs);
     }
-    if (canvas === document.activeElement) drawCursor();
+    if (canvas === document.activeElement) {
+        drawCursor();
+    } else if (!dragging && hoverIndex !== null) {
+        drawHoverPreview();
+    }
 }
 
 function drawCursor() {
@@ -77,6 +87,23 @@ function drawCursor() {
     ctx.strokeStyle = "#40c4ff";
     ctx.lineWidth = 2;
     ctx.strokeRect(col * cs + 1, row * cs + 1, cs - 2, cs - 2);
+}
+
+// Dashed brush-extent hover preview (issue #28), reusing the keyboard cursor
+// palette so users can see the brush footprint before clicking.
+function drawHoverPreview() {
+    const cs = cellSize();
+    const cells = brushCells(grid.size, hoverIndex, brushSize);
+    ctx.save();
+    ctx.strokeStyle = "#40c4ff";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 2]);
+    for (const index of cells) {
+        const col = index % grid.size;
+        const row = Math.floor(index / grid.size);
+        ctx.strokeRect(col * cs + 1, row * cs + 1, cs - 2, cs - 2);
+    }
+    ctx.restore();
 }
 
 function afterChange() {
@@ -93,6 +120,7 @@ function afterChange() {
 function commitGrid(next) {
     grid = next;
     cursorIndex = 0;
+    hoverIndex = null;
     setupCanvas();
     afterChange();
 }
@@ -133,6 +161,7 @@ function extendStroke(cell) {
 canvas.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     dragging = true;
+    hoverIndex = null;
     const cell = eventCell(e);
     strokeChanges = [];
     strokeTouched = new Set();
@@ -142,10 +171,15 @@ canvas.addEventListener("pointerdown", (e) => {
 });
 
 canvas.addEventListener("pointermove", (e) => {
-    if (!dragging) return;
     const cell = eventCell(e);
-    if (cell === strokeIndex) return;
-    extendStroke(cell);
+    if (dragging) {
+        if (cell === strokeIndex) return;
+        extendStroke(cell);
+        return;
+    }
+    if (cell === hoverIndex) return;
+    hoverIndex = cell;
+    render();
 });
 
 function endStroke() {
@@ -160,9 +194,17 @@ function endStroke() {
     redoButton.disabled = !canRedo(grid);
 }
 
-for (const stop of ["pointerup", "pointercancel", "pointerleave"]) {
+for (const stop of ["pointerup", "pointercancel"]) {
     canvas.addEventListener(stop, endStroke);
 }
+
+canvas.addEventListener("pointerleave", () => {
+    endStroke();
+    if (hoverIndex !== null) {
+        hoverIndex = null;
+        render();
+    }
+});
 
 // --- keyboard drawing (unchanged contract: arrows + Space/Enter) ---
 
@@ -172,7 +214,7 @@ function paintCursor() {
 }
 
 function showCursor() {
-    if (!dragging) drawCursor();
+    if (!dragging) render();
 }
 
 canvas.addEventListener("focus", showCursor);
@@ -275,18 +317,25 @@ function doRedoOrUndo(event) {
     else doUndo();
 }
 
-// --- Save as PNG (issue #9) ---
+// --- Save as PNG (issue #9, #29) ---
 //
 // Rasterise the model to an offscreen canvas (one fillRect per cell, scaled
-// up) and download it. Independent of the on-screen canvas, so the export
-// is always crisp regardless of devicePixelRatio.
-const EXPORT_PX_PER_CELL = 12;
+// by `exportScale`) and download it. Independent of the on-screen canvas, so
+// the export is always crisp regardless of devicePixelRatio.
+function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+}
 
 function exportPng() {
     const size = grid.size;
     const off = document.createElement("canvas");
-    off.width = size * EXPORT_PX_PER_CELL;
-    off.height = size * EXPORT_PX_PER_CELL;
+    off.width = size * exportScale;
+    off.height = size * exportScale;
     const octx = off.getContext("2d");
     octx.fillStyle = "white";
     octx.fillRect(0, 0, off.width, off.height);
@@ -294,25 +343,30 @@ function exportPng() {
         const color = grid.cells[i];
         if (color === null) continue;
         octx.fillStyle = color;
-        octx.fillRect((i % size) * EXPORT_PX_PER_CELL,
-            Math.floor(i / size) * EXPORT_PX_PER_CELL,
-            EXPORT_PX_PER_CELL, EXPORT_PX_PER_CELL);
+        octx.fillRect((i % size) * exportScale,
+            Math.floor(i / size) * exportScale,
+            exportScale, exportScale);
     }
     off.toBlob((blob) => {
         if (!blob) return;
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `etch-a-sketch-${size}x${size}.png`;
-        a.click();
-        URL.revokeObjectURL(url);
+        downloadBlob(blob, exportPngFilename(size, exportScale));
     }, "image/png");
+}
+
+// --- Save as SVG (issue #27, #29) ---
+
+function saveSvg() {
+    const size = grid.size;
+    const svg = exportSvg(size, grid.cells, exportScale);
+    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+    downloadBlob(blob, `etch-a-sketch-${size}x${size}.svg`);
 }
 
 document.getElementById("clear").addEventListener("click", doClear);
 undoButton.addEventListener("click", doUndo);
 redoButton.addEventListener("click", doRedo);
 document.getElementById("export").addEventListener("click", exportPng);
+document.getElementById("export-svg").addEventListener("click", saveSvg);
 
 // --- grid size ---
 
@@ -346,11 +400,27 @@ function updateBrushSize() {
     brushSize = resolveBrushSize(brushSizeInput.value);
     brushSizeInput.value = String(brushSize);
     brushSizeText.textContent = `Brush: ${brushSize}x${brushSize}`;
+    if (hoverIndex !== null) render();
 }
 
 updateBrushSize();
 brushSizeInput.addEventListener("input", updateBrushSize);
 brushSizeInput.addEventListener("change", updateBrushSize);
+
+// --- export scale (issue #29) ---
+
+const exportScaleInput = document.getElementById("export-scale");
+const exportScaleText = document.getElementById("export-scale-text");
+
+function updateExportScale() {
+    exportScale = resolveExportScale(exportScaleInput.value);
+    exportScaleInput.value = String(exportScale);
+    exportScaleText.textContent = `Export scale: ${exportScale}px/cell`;
+}
+
+updateExportScale();
+exportScaleInput.addEventListener("input", updateExportScale);
+exportScaleInput.addEventListener("change", updateExportScale);
 
 // --- start ---
 

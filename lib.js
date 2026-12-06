@@ -536,3 +536,50 @@ export function saveGrid(storage, grid) {
         return false;
     }
 }
+
+// --- SVG export (issue #27) -----------------------------------------------
+
+function escapeXmlAttr(value) {
+    return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+}
+
+/**
+ * Serialise a grid into a deterministic, resolution-independent SVG document.
+ *
+ * Uses `viewBox="0 0 {size} {size}"` (1 unit = 1 cell) with a white background
+ * `<rect>` followed by one 1x1 `<rect>` per painted cell; `null` cells are
+ * skipped. Cell colour strings are XML-attribute escaped.
+ *
+ * @param {number} size integer grid dimension (MIN_GRID_SIZE..MAX_GRID_SIZE)
+ * @param {(string|null)[]} cells flat array of `size * size` CSS colours or null
+ * @returns {string} complete `<svg>...</svg>` markup
+ * @throws {RangeError} when `size` is invalid or `cells.length !== size * size`
+ */
+export function exportSvg(size, cells) {
+    const { ok } = resolveGridSize(size);
+    if (!ok) {
+        throw new RangeError(`Grid size must be an integer between ${MIN_GRID_SIZE}-${MAX_GRID_SIZE}.`);
+    }
+    if (!Array.isArray(cells) || cells.length !== size * size) {
+        throw new RangeError(
+            `Expected ${size * size} cells for a ${size}x${size} grid, got ${Array.isArray(cells) ? cells.length : typeof cells}.`
+        );
+    }
+    const lines = [
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}">`,
+        `<rect width="${size}" height="${size}" fill="white"/>`,
+    ];
+    for (let i = 0; i < cells.length; i++) {
+        const color = cells[i];
+        if (color === null) continue;
+        const col = i % size;
+        const row = Math.floor(i / size);
+        lines.push(`<rect x="${col}" y="${row}" width="1" height="1" fill="${escapeXmlAttr(color)}"/>`);
+    }
+    lines.push("</svg>");
+    return lines.join("\n");
+}

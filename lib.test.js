@@ -13,6 +13,7 @@ import {
     TOOLS,
     isToolId,
     toolColor,
+    exportSvg,
 } from "./lib.js";
 
 test("MIN/MAX grid size bounds", () => {
@@ -108,4 +109,53 @@ test("toolColor rejects malformed custom colours and unknown tools", () => {
         assert.throws(() => toolColor("custom", bad), /Invalid custom colour/);
     }
     assert.throws(() => toolColor("blue", "#000000"), /Unknown tool/);
+});
+
+// --- exportSvg (issue #27) ------------------------------------------------
+
+test("exportSvg emits a white background plus one rect per painted cell", () => {
+    // 3x3 grid with 2 painted cells: (1, 0) -> index 1 and (2, 2) -> index 8.
+    const cells = [
+        null, "black", null,
+        null, null, null,
+        null, null, "#35618f",
+    ];
+    const svg = exportSvg(3, cells);
+    assert.ok(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 3">'));
+    assert.ok(svg.endsWith("</svg>"));
+    const rects = svg.match(/<rect\b[^>]*\/>/g) || [];
+    assert.equal(rects.length, 3, "1 background rect + 2 painted cell rects");
+    assert.equal(rects[0], '<rect width="3" height="3" fill="white"/>');
+    assert.equal(rects[1], '<rect x="1" y="0" width="1" height="1" fill="black"/>');
+    assert.equal(rects[2], '<rect x="2" y="2" width="1" height="1" fill="#35618f"/>');
+});
+
+test("exportSvg skips null cells (blank grid has only the white background)", () => {
+    const svg = exportSvg(2, [null, null, null, null]);
+    const rects = svg.match(/<rect\b[^>]*\/>/g) || [];
+    assert.equal(rects.length, 1);
+    assert.equal(rects[0], '<rect width="2" height="2" fill="white"/>');
+});
+
+test("exportSvg XML-escapes special characters in cell colour strings", () => {
+    const svg = exportSvg(1, ['evil&<"&>']);
+    assert.ok(
+        svg.includes('fill="evil&amp;&lt;&quot;&amp;&gt;"'),
+        `expected escaped fill attribute, got:\n${svg}`
+    );
+    assert.ok(!svg.includes('evil&<"&>'));
+});
+
+test("exportSvg is deterministic for identical inputs", () => {
+    const cells = ["hsl(120, 100%, 50%)", null, "white", "#ff0000"];
+    assert.equal(exportSvg(2, cells), exportSvg(2, cells));
+});
+
+test("exportSvg throws on size/cells mismatch or invalid size", () => {
+    assert.throws(() => exportSvg(3, [null, null]), RangeError);
+    assert.throws(() => exportSvg(2, new Array(5).fill(null)), RangeError);
+    assert.throws(() => exportSvg(2, null), RangeError);
+    assert.throws(() => exportSvg(0, []), RangeError);
+    assert.throws(() => exportSvg(-1, []), RangeError);
+    assert.throws(() => exportSvg(151, new Array(151 * 151).fill(null)), RangeError);
 });

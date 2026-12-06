@@ -23,6 +23,7 @@ import {
     canRedo,
     loadGrid,
     saveGrid,
+    exportSvg,
 } from "./lib.js";
 
 const DEFAULT_SIZE = 16;
@@ -282,6 +283,15 @@ function doRedoOrUndo(event) {
 // is always crisp regardless of devicePixelRatio.
 const EXPORT_PX_PER_CELL = 12;
 
+function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
 function exportPng() {
     const size = grid.size;
     const off = document.createElement("canvas");
@@ -300,19 +310,24 @@ function exportPng() {
     }
     off.toBlob((blob) => {
         if (!blob) return;
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `etch-a-sketch-${size}x${size}.png`;
-        a.click();
-        URL.revokeObjectURL(url);
+        downloadBlob(blob, `etch-a-sketch-${size}x${size}.png`);
     }, "image/png");
+}
+
+// --- Save as SVG (issue #27) ---
+
+function saveSvg() {
+    const size = grid.size;
+    const svg = exportSvg(size, grid.cells);
+    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+    downloadBlob(blob, `etch-a-sketch-${size}x${size}.svg`);
 }
 
 document.getElementById("clear").addEventListener("click", doClear);
 undoButton.addEventListener("click", doUndo);
 redoButton.addEventListener("click", doRedo);
 document.getElementById("export").addEventListener("click", exportPng);
+document.getElementById("export-svg").addEventListener("click", saveSvg);
 
 // --- grid size ---
 

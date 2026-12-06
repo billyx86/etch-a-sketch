@@ -70,9 +70,9 @@ test('loads with a blank 600x600 board and a disabled Undo', async ({ page }) =>
 
 test('paints by dragging, then undoes and clears', async ({ page }) => {
   const board = page.locator('#board');
-  const box = await board.boundingBox();
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
+  let box = await board.boundingBox();
+  let cx = box.x + box.width / 2;
+  let cy = box.y + box.height / 2;
 
   await page.mouse.move(cx - 60, cy);
   await page.mouse.down();
@@ -87,6 +87,9 @@ test('paints by dragging, then undoes and clears', async ({ page }) => {
   await expect(page.locator('#undo')).toBeDisabled();
 
   // Paint again, then clear.
+  box = await board.boundingBox();
+  cx = box.x + box.width / 2;
+  cy = box.y + box.height / 2;
   await page.mouse.move(cx - 40, cy);
   await page.mouse.down();
   await page.mouse.move(cx + 40, cy, { steps: 6 });
@@ -99,8 +102,8 @@ test('paints by dragging, then undoes and clears', async ({ page }) => {
 
 test('a drag is ONE undo level: two strokes need two undos', async ({ page }) => {
   const board = page.locator('#board');
-  const box = await board.boundingBox();
-  const cy = box.y + box.height / 2;
+  let box = await board.boundingBox();
+  let cy = box.y + box.height / 2;
 
   // Stroke 1: left of centre.
   await page.mouse.move(box.x + box.width * 0.2, cy);
@@ -111,6 +114,8 @@ test('a drag is ONE undo level: two strokes need two undos', async ({ page }) =>
   expect(afterFirst).toBeGreaterThan(500);
 
   // Stroke 2: right of centre (a separate drag).
+  box = await board.boundingBox();
+  cy = box.y + box.height / 2;
   await page.mouse.move(box.x + box.width * 0.6, cy);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.8, cy, { steps: 5 });

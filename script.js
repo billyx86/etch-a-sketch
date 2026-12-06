@@ -8,6 +8,9 @@
 import {
     resolveGridSize,
     resolveBrushSize,
+    DEFAULT_EXPORT_SCALE,
+    resolveExportScale,
+    exportPngFilename,
     TOOLS,
     isToolId,
     toolColor,
@@ -37,6 +40,7 @@ const redoButton = document.getElementById("redo");
 let grid = loadGrid(window.localStorage, DEFAULT_SIZE);
 let chosenColor = "black";
 let brushSize = 1;
+let exportScale = DEFAULT_EXPORT_SCALE;
 let cursorIndex = 0; // keyboard cursor position within the grid
 let hoverIndex = null; // hovered cell index while pointer is over the board
 let dragging = false;
@@ -313,13 +317,11 @@ function doRedoOrUndo(event) {
     else doUndo();
 }
 
-// --- Save as PNG (issue #9) ---
+// --- Save as PNG (issue #9, #29) ---
 //
 // Rasterise the model to an offscreen canvas (one fillRect per cell, scaled
-// up) and download it. Independent of the on-screen canvas, so the export
-// is always crisp regardless of devicePixelRatio.
-const EXPORT_PX_PER_CELL = 12;
-
+// by `exportScale`) and download it. Independent of the on-screen canvas, so
+// the export is always crisp regardless of devicePixelRatio.
 function downloadBlob(blob, filename) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -332,8 +334,8 @@ function downloadBlob(blob, filename) {
 function exportPng() {
     const size = grid.size;
     const off = document.createElement("canvas");
-    off.width = size * EXPORT_PX_PER_CELL;
-    off.height = size * EXPORT_PX_PER_CELL;
+    off.width = size * exportScale;
+    off.height = size * exportScale;
     const octx = off.getContext("2d");
     octx.fillStyle = "white";
     octx.fillRect(0, 0, off.width, off.height);
@@ -341,21 +343,21 @@ function exportPng() {
         const color = grid.cells[i];
         if (color === null) continue;
         octx.fillStyle = color;
-        octx.fillRect((i % size) * EXPORT_PX_PER_CELL,
-            Math.floor(i / size) * EXPORT_PX_PER_CELL,
-            EXPORT_PX_PER_CELL, EXPORT_PX_PER_CELL);
+        octx.fillRect((i % size) * exportScale,
+            Math.floor(i / size) * exportScale,
+            exportScale, exportScale);
     }
     off.toBlob((blob) => {
         if (!blob) return;
-        downloadBlob(blob, `etch-a-sketch-${size}x${size}.png`);
+        downloadBlob(blob, exportPngFilename(size, exportScale));
     }, "image/png");
 }
 
-// --- Save as SVG (issue #27) ---
+// --- Save as SVG (issue #27, #29) ---
 
 function saveSvg() {
     const size = grid.size;
-    const svg = exportSvg(size, grid.cells);
+    const svg = exportSvg(size, grid.cells, exportScale);
     const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
     downloadBlob(blob, `etch-a-sketch-${size}x${size}.svg`);
 }
@@ -404,6 +406,21 @@ function updateBrushSize() {
 updateBrushSize();
 brushSizeInput.addEventListener("input", updateBrushSize);
 brushSizeInput.addEventListener("change", updateBrushSize);
+
+// --- export scale (issue #29) ---
+
+const exportScaleInput = document.getElementById("export-scale");
+const exportScaleText = document.getElementById("export-scale-text");
+
+function updateExportScale() {
+    exportScale = resolveExportScale(exportScaleInput.value);
+    exportScaleInput.value = String(exportScale);
+    exportScaleText.textContent = `Export scale: ${exportScale}px/cell`;
+}
+
+updateExportScale();
+exportScaleInput.addEventListener("input", updateExportScale);
+exportScaleInput.addEventListener("change", updateExportScale);
 
 // --- start ---
 

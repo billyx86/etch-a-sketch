@@ -9,6 +9,50 @@ export const MAX_GRID_SIZE = 150;
 export const MIN_BRUSH = 1;
 export const MAX_BRUSH = 5;
 
+// Slider bounds for the export-scale control (issue #29).
+export const MIN_EXPORT_SCALE = 4;
+export const MAX_EXPORT_SCALE = 24;
+export const DEFAULT_EXPORT_SCALE = 12;
+
+/**
+ * Clamp and round a requested export scale (px per cell) into the inclusive
+ * range [MIN_EXPORT_SCALE, MAX_EXPORT_SCALE]. Non-finite, empty or
+ * non-numeric inputs fall back to DEFAULT_EXPORT_SCALE. Never throws.
+ *
+ * @param {string|number} requested raw value from the control
+ * @returns {number} integer pixels per cell (4..24)
+ */
+export function resolveExportScale(requested) {
+    if (requested === null || requested === "" || typeof requested === "boolean") {
+        return DEFAULT_EXPORT_SCALE;
+    }
+    let n;
+    try {
+        n = Number(requested);
+    } catch {
+        return DEFAULT_EXPORT_SCALE;
+    }
+    if (!Number.isFinite(n)) return DEFAULT_EXPORT_SCALE;
+    return Math.min(MAX_EXPORT_SCALE, Math.max(MIN_EXPORT_SCALE, Math.round(n)));
+}
+
+/**
+ * Build the download filename for a PNG export. Keeps the historic
+ * `etch-a-sketch-<size>x<size>.png` name at the default scale (12px/cell) and
+ * appends `@<scale>px` whenever another scale is chosen.
+ *
+ * @param {number} size grid dimension
+ * @param {number|string} [scale=DEFAULT_EXPORT_SCALE] pixels per cell
+ * @returns {string}
+ */
+export function exportPngFilename(size, scale = DEFAULT_EXPORT_SCALE) {
+    const resolved = resolveExportScale(scale);
+    if (resolved === DEFAULT_EXPORT_SCALE) {
+        return `etch-a-sketch-${size}x${size}.png`;
+    }
+    return `etch-a-sketch-${size}x${size}@${resolved}px.png`;
+}
+
 /**
  * Clamp and round a requested brush size (as it arrives from the slider, i.e.
  * a string or number) into the inclusive range [MIN_BRUSH, MAX_BRUSH].
@@ -552,14 +596,18 @@ function escapeXmlAttr(value) {
  *
  * Uses `viewBox="0 0 {size} {size}"` (1 unit = 1 cell) with a white background
  * `<rect>` followed by one 1x1 `<rect>` per painted cell; `null` cells are
- * skipped. Cell colour strings are XML-attribute escaped.
+ * skipped. Cell colour strings are XML-attribute escaped. When `scale` is
+ * supplied, `width` and `height` attributes are emitted as `size * scale` so
+ * viewers render the SVG at a predictable size matching the export scale.
  *
  * @param {number} size integer grid dimension (MIN_GRID_SIZE..MAX_GRID_SIZE)
  * @param {(string|null)[]} cells flat array of `size * size` CSS colours or null
+ * @param {number} [scale] optional positive integer pixels per cell
  * @returns {string} complete `<svg>...</svg>` markup
- * @throws {RangeError} when `size` is invalid or `cells.length !== size * size`
+ * @throws {RangeError} when `size` is invalid, `cells.length !== size * size`,
+ *   or an explicit `scale` is not a positive integer
  */
-export function exportSvg(size, cells) {
+export function exportSvg(size, cells, scale) {
     const { ok } = resolveGridSize(size);
     if (!ok) {
         throw new RangeError(`Grid size must be an integer between ${MIN_GRID_SIZE}-${MAX_GRID_SIZE}.`);
@@ -569,8 +617,12 @@ export function exportSvg(size, cells) {
             `Expected ${size * size} cells for a ${size}x${size} grid, got ${Array.isArray(cells) ? cells.length : typeof cells}.`
         );
     }
+    if (scale !== undefined && (!Number.isInteger(scale) || scale < 1)) {
+        throw new RangeError(`Export scale must be a positive integer, got ${scale}.`);
+    }
+    const dims = scale === undefined ? "" : ` width="${size * scale}" height="${size * scale}"`;
     const lines = [
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}">`,
+        `<svg xmlns="http://www.w3.org/2000/svg"${dims} viewBox="0 0 ${size} ${size}">`,
         `<rect width="${size}" height="${size}" fill="white"/>`,
     ];
     for (let i = 0; i < cells.length; i++) {

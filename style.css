@@ -97,6 +97,14 @@ body {
     margin-bottom: 8px;
 }
 
+#export-scale {
+    margin-top: 8px;
+}
+
+#export-scale-text {
+    margin-bottom: 8px;
+}
+
 .visually-hidden {
     position: absolute;
     width: 1px;

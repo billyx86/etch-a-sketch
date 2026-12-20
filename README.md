@@ -51,10 +51,7 @@ reload — at any grid size.
 | `reset.css` | CSS reset |
 | `lib.js` | Pure logic: the undoable/redoable grid model, Bresenham line, brush-size expansion, persistence, grid-size validation, colour picker, tool table. No DOM. |
 | `script.js` | Rendering + input: the `<canvas>` renderer, pointer/keyboard drawing with brush size, toolbar, Clear/Undo/Save-PNG, resize. Imports `lib.js`. |
-| `lib.test.js` | Unit tests for the original `lib.js` helpers |
-| `grid.test.js` | Unit tests for the grid model (paint, line, undo, clear, resize, persistence) |
-| `persistence.test.js` | Unit tests for `saveGrid`/`loadGrid` |
-| `brush.test.js` | Unit tests for `resolveBrushSize`, `brushCells`, `brushStrokeCells`, and `paintBrushCell` undo/redo semantics |
+| `*.test.js` | Unit tests for `lib.js` — `npm test` runs every `*.test.js` (grid model, brush helpers, SVG export, persistence) |
 | `tests/smoke.spec.js` | Playwright browser smoke tests (render, paint, undo, clear, PNG, reload, 150×150 perf) |
 | `tests/brush.spec.js` | Playwright E2E tests for the brush-size slider, multi-cell drag strokes, keyboard clicks, and single-step undo/redo |
 | `playwright.config.js` | Playwright configuration |
@@ -62,12 +59,14 @@ reload — at any grid size.
 ## Tests
 
 ```sh
-npm test          # unit tests (node --test, stdlib only)
+npm test          # unit tests (runs every *.test.js via node --test, stdlib only)
 npm run test:e2e  # browser smoke tests (Playwright + Chromium)
 ```
 
-`npm test` runs the pure logic in `lib.js` — the undoable grid model,
-Bresenham lines, undo/clear/resize, and localStorage persistence.
+`npm test` runs every `*.test.js` file at the repo root (and CI runs `npm test`
+unchanged, so any new unit-test file is picked up automatically) — covering
+the pure logic in `lib.js`: the undoable/redoable grid model, Bresenham lines,
+brush helpers, SVG export, and `localStorage` persistence.
 `npm run test:e2e` drives the real page in headless Chromium: drag painting,
 one-drag-one-undo semantics, Save PNG (it checks the downloaded bytes are a
 valid PNG), reload persistence, a 150×150 render-perf check, and the grid-size

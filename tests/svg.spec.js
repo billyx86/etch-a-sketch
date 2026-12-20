@@ -105,3 +105,43 @@ test('exports a painted 16x16 stroke as deterministic SVG matching exportSvg()',
   expect(svg).toBe(expected);
   expect(buf.equals(Buffer.from(expected, 'utf8'))).toBe(true);
 });
+
+test('SVG export reflects custom colour and export-scale slider', async ({ page }) => {
+  // Select the Colour tool and pick a custom colour.
+  await page.click('.tool-button.custom');
+  await page.locator('#custom-color').evaluate((el) => {
+    el.value = '#ff0000';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  // Paint a single cell at the centre of the 16x16 board.
+  const box = await page.locator('#board').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.up();
+
+  // Change export scale from default 12px/cell to 20px/cell.
+  const customScale = 20;
+  await page.locator('#export-scale').evaluate((el, scale) => {
+    el.value = String(scale);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, customScale);
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.click('#export-svg'),
+  ]);
+
+  expect(download.suggestedFilename()).toBe('etch-a-sketch-16x16.svg');
+  const buf = await readFile(await download.path());
+  const svg = buf.toString('utf8');
+
+  expect(svg).toContain(`width="${16 * customScale}" height="${16 * customScale}"`);
+  expect(svg).toContain('fill="#ff0000"');
+
+  const raw = await page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY);
+  const { size, cells } = JSON.parse(raw);
+  const expected = exportSvg(size, cells, customScale);
+  expect(svg).toBe(expected);
+  expect(buf.equals(Buffer.from(expected, 'utf8'))).toBe(true);
+});

@@ -54,6 +54,7 @@ reload — at any grid size.
 | `*.test.js` | Unit tests for `lib.js` — `npm test` runs every `*.test.js` (grid model, brush helpers, SVG export, persistence) |
 | `tests/smoke.spec.js` | Playwright browser smoke tests (render, paint, undo, clear, PNG, reload, 150×150 perf) |
 | `tests/brush.spec.js` | Playwright E2E tests for the brush-size slider, multi-cell drag strokes, keyboard clicks, and single-step undo/redo |
+| `tests/svg.spec.js` | Playwright smoke tests for Save SVG export (button reachability, SVG download, byte-for-byte match with `exportSvg`) |
 | `playwright.config.js` | Playwright configuration |
 
 ## Tests
@@ -69,7 +70,8 @@ the pure logic in `lib.js`: the undoable/redoable grid model, Bresenham lines,
 brush helpers, SVG export, and `localStorage` persistence.
 `npm run test:e2e` drives the real page in headless Chromium: drag painting,
 one-drag-one-undo semantics, Save PNG (it checks the downloaded bytes are a
-valid PNG), reload persistence, a 150×150 render-perf check, and the grid-size
+valid PNG), Save SVG (it verifies the downloaded SVG matches `exportSvg()` byte
+for byte), reload persistence, a 150×150 render-perf check, and the grid-size
 slider resizing via both keyboard (arrow keys / Home / End) and mouse drag.
 
 Locally, if you already have a Chromium build you can point Playwright at it
